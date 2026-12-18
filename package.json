@@ -1,0 +1,9 @@
+{
+  "name": "lich-am",
+  "private": true,
+  "description": "Lịch âm & nhắc việc gia đình: API cho Vercel (gia đình dùng chung, thông báo đẩy FCM)",
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "firebase-admin": "^12.7.0"
+  }
+}

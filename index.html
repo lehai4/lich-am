@@ -242,6 +242,7 @@
 
   <!-- ============ NHẮC VIỆC ============ -->
   <section id="tab-events" class="stack" hidden>
+    <div class="card" id="familyCard"></div>
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:6px">
         <h2 style="margin:0">Danh sách nhắc việc</h2>
@@ -252,12 +253,21 @@
     <div class="card">
       <h2>Nhắc trên điện thoại</h2>
       <p class="small muted" style="margin-top:-6px">Cách chắc chắn nhất là <b>đưa vào lịch của điện thoại</b>: máy sẽ tự báo đúng giờ kể cả khi không mở app. Giỗ theo âm lịch được tính sẵn ngày dương cho 10 năm tới.</p>
-      <div class="toolbar">
-        <button id="exportIcs" class="primary">📲 Thêm vào lịch điện thoại (.ics)</button>
-        <button id="enableNotif">🔔 Bật thông báo khi mở app</button>
-        <button id="testNotif" hidden>🧪 Gửi thông báo thử</button>
+      <div id="pushBox" hidden>
+        <div class="toolbar">
+          <button id="enablePush" class="primary">🔔 Bật thông báo đẩy (7h sáng)</button>
+          <button id="testPush" hidden>🧪 Gửi thử thông báo đẩy</button>
+        </div>
+        <p class="small muted" id="pushState"></p>
       </div>
-      <p class="small muted" id="notifState"></p>
+      <div id="localNotifBox">
+        <div class="toolbar">
+          <button id="enableNotif">🔔 Bật thông báo khi mở app</button>
+          <button id="testNotif" hidden>🧪 Gửi thông báo thử</button>
+        </div>
+        <p class="small muted" id="notifState"></p>
+      </div>
+      <div class="toolbar"><button id="exportIcs">📲 Thêm vào lịch điện thoại (.ics)</button></div>
       <h2 style="margin-top:16px">Hiển thị</h2>
       <label class="switch"><input type="checkbox" id="optLunar"> Nhắc mùng 1 và rằm hằng tháng</label>
       <label class="switch"><input type="checkbox" id="optHoliday"> Hiện ngày lễ, Tết trong mục Sắp tới</label>
@@ -267,7 +277,7 @@
         <button id="restore">📂 Khôi phục</button>
         <input type="file" id="restoreFile" accept=".json,application/json" hidden>
       </div>
-      <p class="small muted">Dữ liệu lưu trên thiết bị này. Muốn dùng chung với người nhà: bấm Sao lưu, gửi file cho họ để Khôi phục.</p>
+      <p class="small muted">Sao lưu ra file để cất giữ hoặc chuyển sang máy khác. Muốn cả nhà dùng chung tự động, dùng mục Gia đình ở trên.</p>
     </div>
   </section>
 </div>
@@ -321,32 +331,21 @@
 <div class="toast" id="toast"></div>
 
 <script src="lunar.js"></script>
+<script src="engine.js"></script>
+<script type="module" src="cloud.js"></script>
 <script>
-// =================== Hằng số ===================
-const STORE_KEY = "licham.v1";
-const WEEKDAYS = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
-const WD_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-const TYPES = {
-  gio:     { icon: "🕯️", name: "Giỗ",               cal: "lunar", repeat: "yearly",  remind: 3,  ph: "vd: Giỗ ông nội" },
-  sinhnhat:{ icon: "🎂", name: "Sinh nhật",         cal: "solar", repeat: "yearly",  remind: 1,  ph: "vd: Sinh nhật mẹ" },
-  kyniem:  { icon: "💞", name: "Kỷ niệm",           cal: "solar", repeat: "yearly",  remind: 3,  ph: "vd: Kỷ niệm ngày cưới" },
-  giayto:  { icon: "📄", name: "Hạn giấy tờ",       cal: "solar", repeat: "once",    remind: 30, ph: "vd: Đăng kiểm xe ô tô" },
-  hoadon:  { icon: "💡", name: "Hoá đơn, định kỳ",  cal: "solar", repeat: "monthly", remind: 2,  ph: "vd: Đóng tiền điện" },
-  cung:    { icon: "🙏", name: "Cúng, lễ",          cal: "lunar", repeat: "monthly", remind: 0,  ph: "vd: Cúng mùng 2" },
-  khac:    { icon: "📌", name: "Khác",              cal: "solar", repeat: "once",    remind: 1,  ph: "vd: Họp phụ huynh" },
-};
-const SOLAR_HOLIDAYS = {
-  "1-1": "Tết Dương lịch", "14-2": "Lễ Tình nhân", "8-3": "Quốc tế Phụ nữ", "30-4": "Giải phóng miền Nam",
-  "1-5": "Quốc tế Lao động", "1-6": "Quốc tế Thiếu nhi", "2-9": "Quốc khánh", "20-10": "Phụ nữ Việt Nam",
-  "20-11": "Nhà giáo Việt Nam", "22-12": "Quân đội Nhân dân", "24-12": "Đêm Giáng sinh",
-};
-const LUNAR_HOLIDAYS = {
-  "1-1": "Tết Nguyên Đán", "2-1": "Mùng 2 Tết", "3-1": "Mùng 3 Tết", "15-1": "Rằm tháng Giêng", "3-3": "Tết Hàn thực",
-  "10-3": "Giỗ Tổ Hùng Vương", "15-4": "Lễ Phật đản", "5-5": "Tết Đoan ngọ", "15-7": "Lễ Vu Lan",
-  "15-8": "Tết Trung thu", "23-12": "Ông Công ông Táo",
-};
+// =================== Bộ máy dùng chung (engine.js) ===================
+const {
+  WEEKDAYS, WD_SHORT, TYPES, pad, mk, ymd, parseYmd, addDays, diffDays, todayDate, dmy, lunarMonthName,
+  lunarOf, lunarStr, holidayOf, occursOn, nextOccurrence, occurrencesBetween, anniversaryLabel, ruleText, countdown,
+} = Engine;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
 
 // =================== Dữ liệu ===================
+// Chế độ "chỉ máy này": lưu localStorage. Chế độ gia đình: cloud.js đồng bộ Firestore và ghi đè db.events.
+const STORE_KEY = "licham.v1";
+const FAMILY_CACHE_KEY = "licham.family.cache";
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(STORE_KEY));
@@ -355,8 +354,10 @@ function load() {
   return { events: [], settings: { lunarMonthly: true, holidays: true } };
 }
 let db = load();
+let localEvents = db.events;                // nhắc việc của chế độ "chỉ máy này"
+const inFamily = () => !!(window.Cloud && Cloud.familyId);
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...db, events: localEvents })); }
   catch {
     if (!document.getElementById("storageWarn")) {
       const w = document.createElement("div");
@@ -366,104 +367,22 @@ function save() {
     }
   }
 }
+// Mở app khi đang ở gia đình nhưng chưa tải xong Firebase (vd mất mạng): dùng bản lưu gần nhất
+try {
+  const cache = JSON.parse(localStorage.getItem(FAMILY_CACHE_KEY));
+  if (cache && cache.familyId && Array.isArray(cache.events)) db.events = cache.events;
+} catch {}
 
-// =================== Tiện ích ngày ===================
-const $ = (s) => document.querySelector(s);
-const pad = (n) => String(n).padStart(2, "0");
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const mk = (y, m, d) => new Date(y, m - 1, d, 12);            // giữa trưa để tránh lệch múi giờ
-const ymd = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
-const parseYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return mk(y, m, d); };
-const addDays = (dt, n) => mk(dt.getFullYear(), dt.getMonth() + 1, dt.getDate() + n);
-const diffDays = (a, b) => Math.round((b - a) / 864e5);
-const dim = (y, m) => new Date(y, m, 0).getDate();
-const isLeapYear = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-const todayDate = () => { const n = new Date(); return mk(n.getFullYear(), n.getMonth() + 1, n.getDate()); };
-const dmy = (dt) => `${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}/${dt.getFullYear()}`;
-const lunarMonthName = (m) => (m === 1 ? "Giêng" : m === 12 ? "Chạp" : String(m));
-
-const lunarCache = new Map();
-function lunarOf(dt) {
-  const k = ymd(dt);
-  let v = lunarCache.get(k);
-  if (!v) { v = Lunar.solarToLunar(dt.getDate(), dt.getMonth() + 1, dt.getFullYear()); lunarCache.set(k, v); }
-  return v;
+async function saveEvent(ev) {
+  if (inFamily()) return Cloud.saveEvent(ev);   // Firestore báo lại qua onSnapshot
+  const i = localEvents.findIndex((x) => x.id === ev.id);
+  if (i >= 0) localEvents[i] = ev; else localEvents.push(ev);
+  db.events = localEvents; save();
 }
-const isLastLunarDay = (dt) => lunarOf(addDays(dt, 1)).day === 1;
-const lunarStr = (l) => `${l.day}/${l.month}${l.leap ? " nhuận" : ""}`;
-
-function holidayOf(dt) {
-  const l = lunarOf(dt);
-  const out = [];
-  const s = SOLAR_HOLIDAYS[`${dt.getDate()}-${dt.getMonth() + 1}`];
-  if (s) out.push(s);
-  if (!l.leap) {
-    const h = LUNAR_HOLIDAYS[`${l.day}-${l.month}`];
-    if (h) out.push(h);
-    if (l.month === 12 && isLastLunarDay(dt)) out.push("Giao thừa");
-  }
-  return out;
-}
-
-// =================== Bộ máy nhắc việc ===================
-// Sự kiện có diễn ra vào ngày dt không?
-function occursOn(ev, dt) {
-  const y = dt.getFullYear(), m = dt.getMonth() + 1, d = dt.getDate();
-  if (ev.cal === "solar") {
-    if (ev.repeat === "once") return y === ev.y && m === ev.m && d === ev.d;
-    if (ev.repeat === "yearly") {
-      if (ev.y && y < ev.y) return false;
-      return m === ev.m && (d === ev.d || (ev.m === 2 && ev.d === 29 && d === 28 && !isLeapYear(y)));
-    }
-    // hằng tháng: ngày không có trong tháng (vd 31) thì dời về ngày cuối tháng
-    return d === ev.d || (ev.d > dim(y, m) && d === dim(y, m));
-  }
-  const l = lunarOf(dt);
-  const dayMatch = l.day === ev.d || (ev.d === 30 && l.day === 29 && isLastLunarDay(dt)); // tháng thiếu: 30 -> 29
-  if (!dayMatch) return false;
-  if (ev.repeat === "monthly") return true;
-  if (l.leap || l.month !== ev.m) return false;              // giỗ không tính tháng nhuận
-  if (ev.repeat === "once") return l.year === ev.y;
-  return !ev.y || l.year >= ev.y;
-}
-
-function nextOccurrence(ev, from, horizon = 800) {
-  for (let i = 0; i <= horizon; i++) {
-    const dt = addDays(from, i);
-    if (occursOn(ev, dt)) return dt;
-  }
-  return null;
-}
-
-function occurrencesBetween(ev, from, days) {
-  const out = [];
-  for (let i = 0; i < days; i++) { const dt = addDays(from, i); if (occursOn(ev, dt)) out.push(dt); }
-  return out;
-}
-
-// "giỗ đầu", "tròn 30 tuổi"...
-function anniversaryLabel(ev, dt) {
-  if (!ev.y || ev.repeat !== "yearly") return "";
-  const n = (ev.cal === "lunar" ? lunarOf(dt).year : dt.getFullYear()) - ev.y;
-  if (n <= 0) return "";
-  if (ev.type === "gio") return n === 1 ? "giỗ đầu" : n === 2 ? "giỗ hết (đại tường)" : `giỗ năm thứ ${n}`;
-  if (ev.type === "sinhnhat") return `${n} tuổi`;
-  return `${n} năm`;
-}
-
-function ruleText(ev) {
-  const lunar = ev.cal === "lunar";
-  if (ev.repeat === "monthly") return lunar ? `Ngày ${ev.d} âm hằng tháng` : `Ngày ${ev.d} hằng tháng`;
-  if (ev.repeat === "once") return lunar ? `${ev.d}/${ev.m}/${ev.y} âm lịch` : `${pad(ev.d)}/${pad(ev.m)}/${ev.y}`;
-  return lunar ? `${ev.d} tháng ${lunarMonthName(ev.m)} âm hằng năm` : `${pad(ev.d)}/${pad(ev.m)} hằng năm`;
-}
-
-function countdown(n) {
-  if (n === 0) return "Hôm nay";
-  if (n === 1) return "Ngày mai";
-  if (n === 2) return "Ngày kia";
-  if (n < 0) return "Đã qua";
-  return `Còn ${n} ngày`;
+async function deleteEvent(id) {
+  if (inFamily()) return Cloud.deleteEvent(id);
+  localEvents = localEvents.filter((x) => x.id !== id);
+  db.events = localEvents; save();
 }
 
 // =================== Tờ lịch (Hôm nay) ===================
@@ -766,19 +685,19 @@ $("#fType").addEventListener("change", (e) => { if (!editing) applyType(e.target
 $("#fRepeat").addEventListener("change", syncFormFields);
 ["#fSolarDate", "#fSolarDay", "#fLD", "#fLM", "#fLY", "#fRemind"].forEach((s) => $(s).addEventListener("input", updatePreview));
 $("#fCancel").onclick = () => $("#dlg").close();
-$("#fDelete").onclick = () => {
-  if (!editing || !confirm(`Xoá nhắc việc "${editing.title}"?`)) return;
-  db.events = db.events.filter((x) => x.id !== editing.id);
-  save(); $("#dlg").close(); renderAll(); toast("Đã xoá");
+$("#fDelete").onclick = async () => {
+  if (!editing || !confirm(`Xoá nhắc việc "${editing.title}"?${inFamily() ? "\n\nCả nhà sẽ không còn thấy nhắc việc này." : ""}`)) return;
+  try { await deleteEvent(editing.id); $("#dlg").close(); renderAll(); toast("Đã xoá"); }
+  catch (e) { $("#fErr").textContent = "Không xoá được: " + e.message; }
 };
-$("#evForm").addEventListener("submit", (e) => {
+$("#evForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const { ev, err } = readForm();
   if (!ev.title) { $("#fErr").textContent = "Nhập tên nhắc việc"; $("#fTitle").focus(); return; }
   if (err) { $("#fErr").textContent = err; return; }
-  if (editing) db.events = db.events.map((x) => (x.id === editing.id ? ev : x));
-  else db.events.push(ev);
-  save(); $("#dlg").close(); renderAll(); toast(editing ? "Đã lưu thay đổi" : "Đã thêm nhắc việc");
+  const wasEditing = !!editing;
+  try { await saveEvent(ev); $("#dlg").close(); renderAll(); toast(wasEditing ? "Đã lưu thay đổi" : "Đã thêm nhắc việc"); }
+  catch (e2) { $("#fErr").textContent = "Không lưu được: " + e2.message; }
 });
 
 // =================== Đổi ngày ===================
@@ -885,20 +804,7 @@ $("#exportIcs").onclick = () => {
 };
 
 // =================== Thông báo khi mở app ===================
-function todaysAlerts() {
-  const today = todayDate();
-  const out = [];
-  for (const ev of db.events) {
-    const dt = nextOccurrence(ev, today, 40);
-    if (!dt) continue;
-    const n = diffDays(today, dt);
-    if (n === 0 || n === ev.remind) out.push(`${TYPES[ev.type]?.icon || "📌"} ${ev.title}: ${countdown(n).toLowerCase()}`);
-  }
-  holidayOf(today).forEach((h) => out.push(`🎊 ${h}`));
-  const l = lunarOf(today);
-  if (db.settings.lunarMonthly && (l.day === 1 || l.day === 15)) out.push(l.day === 1 ? "🌑 Hôm nay mùng 1" : "🌕 Hôm nay ngày rằm");
-  return out;
-}
+const todaysAlerts = () => Engine.dailyAlerts(db.events, db.settings, todayDate());
 async function notify(title, body) {
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
@@ -908,6 +814,7 @@ async function notify(title, body) {
 }
 function checkNotifications() {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
+  if (window.Cloud?.pushEnabled) return;        // đã có thông báo đẩy từ máy chủ, không báo trùng
   const key = ymd(todayDate());
   if (db.settings.notifiedOn === key) return;
   const alerts = todaysAlerts();
@@ -916,8 +823,23 @@ function checkNotifications() {
 }
 function renderNotifState() {
   const el = $("#notifState");
-  if (!("Notification" in window)) { el.textContent = "Trình duyệt này không hỗ trợ thông báo. Trên iPhone, cần cài app ra màn hình chính trước (iOS 16.4 trở lên)."; $("#enableNotif").hidden = true; return; }
+  const family = inFamily();
+  $("#pushBox").hidden = !family;
+  $("#localNotifBox").hidden = family;
+  if (!("Notification" in window)) {
+    el.textContent = $("#pushState").textContent = "Trình duyệt này không hỗ trợ thông báo. Trên iPhone, cần cài app ra màn hình chính trước (iOS 16.4 trở lên).";
+    $("#enableNotif").hidden = $("#enablePush").hidden = $("#testPush").hidden = true;
+    return;
+  }
   const p = Notification.permission;
+  if (family) {
+    const on = !!Cloud.pushEnabled;
+    $("#pushState").textContent = on ? "✅ Máy này sẽ nhận thông báo lúc khoảng 7h sáng khi gia đình có việc cần nhớ, kể cả khi đóng app."
+      : p === "denied" ? "⛔ Bạn đã chặn thông báo. Mở Cài đặt điện thoại → Thông báo → Lịch âm để cho phép lại."
+      : "Bật để nhận thông báo lúc khoảng 7h sáng mỗi ngày có việc, kể cả khi không mở app. Mỗi máy trong nhà cần tự bật.";
+    $("#enablePush").hidden = on || p === "denied";
+    $("#testPush").hidden = !on;
+  }
   el.textContent = p === "granted" ? "✅ Đã bật: mỗi ngày, lần đầu mở app sẽ báo các việc cần nhớ."
     : p === "denied" ? "⛔ Bạn đã chặn thông báo. Mở cài đặt trang trong trình duyệt để cho phép lại."
     : "Thông báo chỉ hiện khi bạn mở app. Muốn được nhắc đúng giờ, dùng nút Thêm vào lịch điện thoại.";
@@ -952,12 +874,156 @@ $("#enableNotif").onclick = async () => {
     db.settings.notifiedOn = ymd(todayDate()); save();
   }
 };
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { lunarCache.clear(); renderAll(); checkNotifications(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { Engine.clearCache(); renderAll(); checkNotifications(); } });
+
+// =================== Thông báo đẩy (gia đình) ===================
+$("#enablePush").onclick = async () => {
+  const btn = $("#enablePush"); btn.disabled = true;
+  try { await Cloud.enablePush(); toast("Đã bật thông báo đẩy"); }
+  catch (e) { alert("Chưa bật được thông báo đẩy: " + e.message); }
+  btn.disabled = false; renderNotifState();
+};
+$("#testPush").onclick = () => {
+  Cloud.testPush(8)
+    .then((r) => toast(r.sent ? `Máy chủ đã gửi tới ${r.sent} thiết bị` : "Máy chủ không gửi được"))
+    .catch((e) => alert("Gửi thử thất bại: " + e.message));
+  alert("Máy chủ sẽ gửi thông báo đẩy sau 8 giây.\n\nThoát ngay ra màn hình chính (hoặc khoá máy) để thử đúng cảnh app đang đóng.");
+};
+
+// =================== Gia đình ===================
+function renderFamily() {
+  const el = $("#familyCard");
+  const C = window.Cloud;
+  if (!C) { el.innerHTML = `<h2>👨‍👩‍👧 Gia đình</h2><p class="small muted">Đang kết nối…</p>`; return; }
+  if (!C.configured) { el.innerHTML = `<h2>👨‍👩‍👧 Gia đình</h2><p class="small muted">Chưa cấu hình Firebase nên chỉ dùng được trên máy này (xem README để bật dùng chung).</p>`; return; }
+  if (C.error) { el.innerHTML = `<h2>👨‍👩‍👧 Gia đình</h2><p class="small muted">⚠️ Không kết nối được máy chủ: ${esc(C.error)}. Đang dùng dữ liệu lưu trên máy.</p>`; return; }
+  if (!C.ready) { el.innerHTML = `<h2>👨‍👩‍👧 Gia đình</h2><p class="small muted">Đang kết nối…</p>`; return; }
+  if (!C.familyId) {
+    el.innerHTML = `<h2>👨‍👩‍👧 Gia đình dùng chung</h2>
+      <p class="small muted" style="margin-top:-6px">Đang lưu trên máy này. Tạo gia đình để cả nhà cùng xem, cùng thêm ngày giỗ, sinh nhật và cùng nhận thông báo.</p>
+      <div class="toolbar"><button class="primary" id="famCreate">＋ Tạo gia đình</button><button id="famJoin">🔑 Vào bằng mã mời</button></div>`;
+    $("#famCreate").onclick = createFamily;
+    $("#famJoin").onclick = () => joinFamily();
+    return;
+  }
+  const f = C.family || {};
+  const me = C.uid;
+  const owner = f.ownerUid === me;
+  el.innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">👨‍👩‍👧 ${esc(f.name || "Gia đình")}</h2>
+      ${owner ? `<button class="ghost small" id="famRename" title="Đổi tên">✏️</button>` : ""}</div>
+    <div class="small muted" style="margin:6px 0 4px">Thành viên (${C.members.length}):</div>
+    <div class="row" style="gap:6px">${C.members.map((m) => `<span class="badge">${m.uid === f.ownerUid ? "👑 " : ""}${esc(m.name || "Thành viên")}${m.uid === me ? " (bạn)" : ""}${owner && m.uid !== me ? ` <a href="#" data-kick="${m.uid}" title="Mời ra khỏi gia đình" style="color:inherit;text-decoration:none">✕</a>` : ""}</span>`).join("")}</div>
+    <div style="margin:14px 0 6px" class="small muted">Mã mời người nhà:</div>
+    <div class="row"><b style="font-size:24px;letter-spacing:3px;font-variant-numeric:tabular-nums">${esc(f.inviteCode || "")}</b>
+      <button id="famShare" class="primary" style="margin-left:auto">📤 Gửi lời mời</button></div>
+    <p class="small muted">Người nhà mở app → <b>Nhắc việc</b> → <b>Vào bằng mã mời</b>. iPhone nên cài app ra màn hình chính rồi mới nhập mã.</p>
+    <div class="toolbar">${owner ? `<button id="famRegen" class="small">🔄 Đổi mã mời</button>` : ""}<button id="famLeave" class="small" style="color:var(--accent-text)">Rời gia đình</button></div>`;
+  $("#famShare").onclick = shareInvite;
+  $("#famLeave").onclick = leaveFamily;
+  if (owner) {
+    $("#famRegen").onclick = async () => { if (!confirm("Đổi mã mời? Mã cũ sẽ không dùng được nữa.")) return; try { await C.regenCode(); toast("Đã đổi mã mời"); } catch (e) { alert(e.message); } };
+    $("#famRename").onclick = async () => { const n = prompt("Tên gia đình", f.name || ""); if (n && n.trim()) try { await C.renameFamily(n.trim()); } catch (e) { alert(e.message); } };
+    el.querySelectorAll("[data-kick]").forEach((a) => (a.onclick = async (ev) => {
+      ev.preventDefault();
+      const m = C.members.find((x) => x.uid === a.dataset.kick);
+      if (!confirm(`Mời "${m?.name || "thành viên"}" ra khỏi gia đình?`)) return;
+      try { await C.removeMember(a.dataset.kick); toast("Đã mời ra"); } catch (e) { alert(e.message); }
+    }));
+  }
+}
+
+function askName() {
+  const n = prompt("Tên của bạn (để cả nhà biết ai trong nhà), vd: Hải, Mẹ, Chị Hai", localStorage.getItem("licham.name") || "");
+  if (n === null) return null;
+  const v = n.trim().slice(0, 40) || "Thành viên";
+  localStorage.setItem("licham.name", v);
+  return v;
+}
+async function createFamily() {
+  const name = prompt("Đặt tên cho gia đình", "Gia đình mình");
+  if (name === null) return;
+  const displayName = askName();
+  if (displayName === null) return;
+  try {
+    await Cloud.createFamily({ name: name.trim() || "Gia đình mình", displayName, events: localEvents });
+    localEvents = []; save();
+    toast("Đã tạo gia đình");
+    showTab("events");
+  } catch (e) { alert("Chưa tạo được gia đình: " + e.message); }
+}
+async function joinFamily(code) {
+  code = code || prompt("Nhập mã mời (8 ký tự)");
+  if (!code) return;
+  const displayName = askName();
+  if (displayName === null) return;
+  try {
+    await Cloud.joinFamily({ code: code.trim().toUpperCase(), displayName });
+    if (localEvents.length && confirm(`Trên máy này đang có ${localEvents.length} nhắc việc. Gộp vào danh sách chung của gia đình?`)) {
+      for (const ev of localEvents) await Cloud.saveEvent(ev);
+    }
+    localEvents = []; save();
+    toast("Đã vào gia đình");
+    showTab("events");
+  } catch (e) { alert("Chưa vào được gia đình: " + e.message); }
+}
+async function leaveFamily() {
+  const last = Cloud.members.length <= 1;
+  const keep = confirm(`Rời gia đình "${Cloud.family?.name || ""}"?${last ? "\n\nBạn là người cuối cùng: danh sách chung sẽ bị xoá." : ""}\n\nOK = rời và giữ lại 1 bản danh sách trên máy này.`);
+  if (!keep) return;
+  const copy = db.events.slice();
+  try {
+    await Cloud.leaveFamily();
+    localEvents = copy; db.events = localEvents; save();
+    localStorage.removeItem(FAMILY_CACHE_KEY);
+    renderAll(); toast("Đã rời gia đình");
+  } catch (e) { alert("Chưa rời được: " + e.message); }
+}
+async function shareInvite() {
+  const f = Cloud.family;
+  const url = `${location.origin}${location.pathname}?join=${f.inviteCode}`;
+  const text = `Vào gia đình "${f.name}" trên app Lịch âm để cùng nhận nhắc giỗ, sinh nhật. Mã mời: ${f.inviteCode}`;
+  try {
+    if (navigator.share) await navigator.share({ title: "Lời mời Lịch âm", text, url });
+    else { await navigator.clipboard.writeText(`${text}\n${url}`); toast("Đã sao chép lời mời"); }
+  } catch {}
+}
+
+// cloud.js báo có thay đổi (đăng nhập xong, vào/rời gia đình, dữ liệu mới từ người nhà...)
+window.addEventListener("cloud-change", () => {
+  const C = window.Cloud;
+  if (C?.familyId) {
+    if (C.eventsLoaded) {
+      db.events = C.events;
+      try { localStorage.setItem(FAMILY_CACHE_KEY, JSON.stringify({ familyId: C.familyId, events: C.events })); } catch {}
+    }
+    if (C.family?.settings) {
+      db.settings.lunarMonthly = C.family.settings.lunarMonthly !== false;
+      db.settings.holidays = C.family.settings.holidays !== false;
+      $("#optLunar").checked = db.settings.lunarMonthly;
+      $("#optHoliday").checked = db.settings.holidays;
+    }
+  } else if (C?.ready) {
+    db.events = localEvents;
+    localStorage.removeItem(FAMILY_CACHE_KEY);
+  }
+  renderAll(); renderFamily(); renderNotifState();
+  // mở từ link mời ?join=MÃ
+  const join = new URLSearchParams(location.search).get("join");
+  if (join && C?.ready && !C.familyId && !window.__joinAsked) {
+    window.__joinAsked = true;
+    history.replaceState(null, "", location.pathname + location.hash);
+    if (confirm(`Bạn được mời vào một gia đình trên app Lịch âm (mã ${join}). Vào ngay?`)) joinFamily(join);
+  }
+});
 
 // =================== Cài đặt, sao lưu ===================
-$("#optLunar").onchange = (e) => { db.settings.lunarMonthly = e.target.checked; save(); renderAll(); };
-$("#optHoliday").onchange = (e) => { db.settings.holidays = e.target.checked; save(); renderAll(); };
-$("#backup").onclick = () => download(`sao-luu-lich-am-${ymd(todayDate())}.json`, JSON.stringify(db, null, 2), "application/json");
+function settingChanged() {
+  save(); renderAll();
+  if (inFamily()) Cloud.updateSettings({ lunarMonthly: db.settings.lunarMonthly, holidays: db.settings.holidays }).catch(() => {});
+}
+$("#optLunar").onchange = (e) => { db.settings.lunarMonthly = e.target.checked; settingChanged(); };
+$("#optHoliday").onchange = (e) => { db.settings.holidays = e.target.checked; settingChanged(); };
+$("#backup").onclick = () => download(`sao-luu-lich-am-${ymd(todayDate())}.json`, JSON.stringify({ events: db.events, settings: db.settings }, null, 2), "application/json");
 $("#restore").onclick = () => $("#restoreFile").click();
 $("#restoreFile").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = "";
@@ -968,9 +1034,9 @@ $("#restoreFile").onchange = async (e) => {
     const valid = d.events.filter((x) => x && x.id && x.title && TYPES[x.type] && ["lunar", "solar"].includes(x.cal) && ["yearly", "monthly", "once"].includes(x.repeat) && x.d >= 1 && x.d <= 31);
     const ids = new Set(db.events.map((x) => x.id));
     const fresh = valid.filter((x) => !ids.has(x.id));
-    if (!confirm(`File có ${valid.length} nhắc việc, ${fresh.length} cái chưa có trên máy này.\n\nOK = gộp thêm vào danh sách hiện tại.`)) return;
-    db.events.push(...fresh);
-    save(); renderAll(); toast(`Đã thêm ${fresh.length} nhắc việc`);
+    if (!confirm(`File có ${valid.length} nhắc việc, ${fresh.length} cái chưa có trong danh sách.\n\nOK = gộp thêm vào danh sách hiện tại.`)) return;
+    for (const ev of fresh) await saveEvent(ev);
+    renderAll(); toast(`Đã thêm ${fresh.length} nhắc việc`);
   } catch { alert("File sao lưu không hợp lệ"); }
 };
 
@@ -1000,6 +1066,7 @@ $("#convSolar").value = ymd(todayDate());
 { const l = lunarOf(todayDate()); $("#convLD").value = l.day; $("#convLM").value = l.month; $("#convLY").value = l.year; }
 renderConverter();
 renderAll();
+renderFamily();
 renderNotifState();
 showTab(["today", "month", "events"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "today");
 try { localStorage.getItem(STORE_KEY); } catch { save(); }
