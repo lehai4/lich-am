@@ -1,7 +1,7 @@
 // GET /api/cron: Vercel Cron gọi mỗi sáng (xem vercel.json).
 // Với mỗi gia đình: tính việc cần nhớ hôm nay theo giờ Việt Nam rồi gửi thông báo cho mọi thành viên.
 // Thêm ?dry=1 để chỉ xem kết quả mà không gửi.
-const { getAdmin, sendPush } = require("./_lib");
+const { getAdmin, sendPush, explain } = require("./_lib");
 const Engine = require("../engine.js");
 const Lunar = require("../lunar.js");
 
@@ -28,6 +28,6 @@ module.exports = async (req, res) => {
     res.status(200).json({ date: Engine.ymd(today), families: families.size, report });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ error: e.message });
+    res.status(500).json({ error: e.status ? e.message : explain(e) });
   }
 };

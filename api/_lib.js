@@ -5,12 +5,18 @@ const crypto = require("crypto");
 let admin = null;
 function getAdmin() {
   if (admin) return admin;
-  admin = require("firebase-admin");
-  if (!admin.apps.length) {
+  const a = require("firebase-admin");
+  if (!a.apps.length) {
     const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
-    if (!raw) throw httpError(500, "Máy chủ chưa có biến FIREBASE_SERVICE_ACCOUNT");
-    admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
+    if (!raw) throw httpError(500, "Vercel chưa có biến FIREBASE_SERVICE_ACCOUNT (thêm xong phải Redeploy)");
+    let sa;
+    try { sa = JSON.parse(raw.trim()); }
+    catch { throw httpError(500, "Biến FIREBASE_SERVICE_ACCOUNT không đúng: phải dán nguyên nội dung file JSON, từ dấu { đến dấu }"); }
+    if (!sa.private_key || !sa.client_email) throw httpError(500, "Biến FIREBASE_SERVICE_ACCOUNT thiếu private_key hoặc client_email: dán nhầm file?");
+    sa.private_key = sa.private_key.replace(/\\n/g, "\n"); // phòng khi dấu xuống dòng bị đổi thành \\n
+    a.initializeApp({ credential: a.credential.cert(sa) });
   }
+  admin = a; // chỉ nhớ khi khởi tạo thành công
   return admin;
 }
 
@@ -23,12 +29,26 @@ function httpError(status, message) {
 async function requireUser(req) {
   const m = String(req.headers.authorization || "").match(/^Bearer (.+)$/);
   if (!m) throw httpError(401, "Chưa đăng nhập");
+  const auth = getAdmin().auth(); // lỗi cấu hình máy chủ thì báo đúng lỗi, không báo nhầm là hết phiên
   try {
-    const decoded = await getAdmin().auth().verifyIdToken(m[1]);
+    const decoded = await auth.verifyIdToken(m[1]);
     return decoded.uid;
-  } catch {
+  } catch (e) {
+    if (String(e.code || "").includes("argument-error") || String(e.message).includes("aud"))
+      throw httpError(500, "App và service account thuộc 2 project Firebase khác nhau");
     throw httpError(401, "Phiên đăng nhập không hợp lệ, hãy mở lại app");
   }
+}
+
+// Đổi lỗi kỹ thuật thành câu dễ hiểu để biết cần sửa gì
+function explain(e) {
+  const msg = String(e.message || e);
+  const code = e.code;
+  if (code === 5 || /NOT_FOUND/.test(msg)) return "Chưa tạo Firestore Database (Firebase Console → Build → Firestore Database → Create database), hoặc service account không thuộc project này";
+  if (code === 7 || /PERMISSION_DENIED/.test(msg)) return "Service account không có quyền, hoặc Cloud Firestore API chưa được bật cho project";
+  if (code === 16 || /UNAUTHENTICATED|invalid_grant|invalid signature/i.test(msg)) return "Khoá service account không hợp lệ hoặc đã bị xoá, hãy tạo khoá mới và cập nhật biến trên Vercel";
+  if (/default Firebase app does not exist/.test(msg)) return "Máy chủ chưa khởi tạo được Firebase";
+  return "Lỗi máy chủ: " + msg.slice(0, 200);
 }
 
 // Bọc handler: chỉ nhận POST, trả lỗi dạng { error }
@@ -41,7 +61,7 @@ function postHandler(fn) {
       res.status(200).json(out || { ok: true });
     } catch (e) {
       if (!e.status) console.error(e);
-      res.status(e.status || 500).json({ error: e.status ? e.message : "Lỗi máy chủ" });
+      res.status(e.status || 500).json({ error: e.status ? e.message : explain(e) });
     }
   };
 }
@@ -87,4 +107,4 @@ async function sendPush(uids, { title, body, url = "/", tag = "lich-am" }) {
   return { sent, failed, devices: owners.length };
 }
 
-module.exports = { getAdmin, httpError, requireUser, postHandler, newInviteCode, cleanName, sendPush };
+module.exports = { explain, getAdmin, httpError, requireUser, postHandler, newInviteCode, cleanName, sendPush };
