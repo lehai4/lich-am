@@ -1,0 +1,22 @@
+{
+  "name": "Lịch âm & Nhắc việc gia đình",
+  "short_name": "Lịch âm",
+  "description": "Lịch âm Việt Nam, nhắc giỗ, sinh nhật, hạn giấy tờ cho gia đình",
+  "lang": "vi",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf7f4",
+  "theme_color": "#c8372d",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Lịch tháng", "url": "./#month" },
+    { "name": "Nhắc việc", "url": "./#events" }
+  ]
+}
