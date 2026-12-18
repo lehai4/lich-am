@@ -57,6 +57,10 @@
   button.primary:hover { filter: brightness(1.07); background: var(--accent); }
   button.ghost { border-color: transparent; background: none; }
   input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* ô nhập và ô chọn cao bằng nhau (iOS mặc định vẽ select thấp hơn input) */
+  input:not([type="checkbox"]):not([type="file"]), select { height: 44px; padding-top: 0; padding-bottom: 0; }
+  /* iOS tự phóng to trang khi chạm vào ô có chữ nhỏ hơn 16px */
+  @media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); }
   h2 { font-size: 16px; margin: 0 0 12px; }
   .muted { color: var(--text-2); }
@@ -157,14 +161,21 @@
   /* Form */
   dialog { border: 0; border-radius: 16px; padding: 0; width: min(460px, calc(100vw - 24px)); background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
   dialog::backdrop { background: rgba(20,10,5,.45); }
-  dialog form { padding: 18px; display: grid; gap: 12px; max-height: 90vh; overflow: auto; }
+  dialog { max-height: 92vh; max-height: 92dvh; }
+  dialog form { padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); display: grid; gap: 12px; max-height: 92vh; max-height: 92dvh; overflow: auto; }
   label.f { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
   label.f > input, label.f > select, label.f > textarea { color: var(--text); font-size: 15px; width: 100%; }
   .seg { display: flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
   .seg button { flex: 1; border: 0; border-radius: 0; }
   .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
   .preview { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; }
-  .cols3 { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; }
+  .cols3 { display: grid; grid-template-columns: 1.05fr 1.15fr 0.8fr; gap: 6px; align-items: end; }
+  .cols3 select, .conv-lunar select { padding-left: 8px; padding-right: 4px; }
+  .cols3 input { padding-left: 8px; padding-right: 6px; }
+  .hint { font-size: 12.5px; color: var(--text-2); margin-top: -4px; }
+  .conv-lunar { display: grid; grid-template-columns: 1fr 1.25fr 0.9fr auto; gap: 8px; align-items: center; }
+  .conv-lunar > * { min-width: 0; width: 100%; }
+  .conv-lunar label { white-space: nowrap; display: flex; align-items: center; gap: 4px; width: auto; }
   .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .err { color: var(--accent-text); font-size: 13px; min-height: 0; }
 
@@ -198,10 +209,10 @@
           <span class="muted">→</span>
           <span class="out grow" id="convSolarOut"></span>
         </div>
-        <div class="row">
+        <div class="conv-lunar">
           <select id="convLD" aria-label="Ngày âm"></select>
           <select id="convLM" aria-label="Tháng âm"></select>
-          <input id="convLY" type="number" aria-label="Năm âm" style="width:88px">
+          <input id="convLY" type="number" inputmode="numeric" aria-label="Năm âm">
           <label class="small muted"><input type="checkbox" id="convLeap"> nhuận</label>
         </div>
         <div class="out" id="convLunarOut"></div>
@@ -244,6 +255,7 @@
       <div class="toolbar">
         <button id="exportIcs" class="primary">📲 Thêm vào lịch điện thoại (.ics)</button>
         <button id="enableNotif">🔔 Bật thông báo khi mở app</button>
+        <button id="testNotif" hidden>🧪 Gửi thông báo thử</button>
       </div>
       <p class="small muted" id="notifState"></p>
       <h2 style="margin-top:16px">Hiển thị</h2>
@@ -287,8 +299,9 @@
     <div id="fLunarBox" class="cols3">
       <label class="f">Ngày âm<select id="fLD"></select></label>
       <label class="f" id="fLMWrap">Tháng âm<select id="fLM"></select></label>
-      <label class="f" id="fLYWrap">Năm <span id="fLYHint">(không bắt buộc)</span><input id="fLY" type="number" placeholder="vd: 2015"></label>
+      <label class="f" id="fLYWrap">Năm <input id="fLY" type="number" inputmode="numeric" placeholder="2015"></label>
     </div>
+    <div class="hint" id="fLYHint"></div>
     <label class="f">Nhắc trước
       <select id="fRemind">
         <option value="0">Đúng ngày</option><option value="1">1 ngày</option><option value="2">2 ngày</option>
@@ -656,9 +669,13 @@ function syncFormFields() {
   $("#fSolarDayWrap").hidden = rep !== "monthly";
   $("#fLMWrap").hidden = rep === "monthly";
   $("#fLYWrap").hidden = rep === "monthly";
-  $("#fLYHint").textContent = rep === "once" ? "(bắt buộc)" : "(không bắt buộc)";
   const t = $("#fType").value;
   $("#fLYWrap").firstChild.textContent = t === "gio" ? "Năm mất " : t === "sinhnhat" ? "Năm sinh " : "Năm ";
+  $("#fLYHint").hidden = fCal !== "lunar" || rep === "monthly";
+  $("#fLYHint").textContent = rep === "once" ? "Nhắc một lần theo âm lịch: bắt buộc nhập năm."
+    : t === "gio" ? "Năm mất không bắt buộc, nhập để hiện “giỗ đầu”, “giỗ năm thứ…”."
+    : t === "sinhnhat" ? "Năm sinh không bắt buộc, nhập để hiện số tuổi."
+    : "Năm không bắt buộc.";
   updatePreview();
 }
 
@@ -905,7 +922,27 @@ function renderNotifState() {
     : p === "denied" ? "⛔ Bạn đã chặn thông báo. Mở cài đặt trang trong trình duyệt để cho phép lại."
     : "Thông báo chỉ hiện khi bạn mở app. Muốn được nhắc đúng giờ, dùng nút Thêm vào lịch điện thoại.";
   $("#enableNotif").hidden = p !== "default";
+  $("#testNotif").hidden = p !== "granted";
 }
+
+// Gửi ngay 1 thông báo để kiểm tra, đồng thời cho phép thông báo hằng ngày chạy lại hôm nay
+$("#testNotif").onclick = async () => {
+  try {
+    const reg = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((_, rej) => setTimeout(() => rej(new Error("service worker chưa sẵn sàng, hãy mở app từ biểu tượng trên màn hình chính")), 4000)),
+    ]);
+    const alerts = todaysAlerts();
+    await reg.showNotification("🧪 Thông báo thử · Lịch âm", {
+      body: alerts.length ? "Hôm nay:\n" + alerts.join("\n") : "Thông báo đang hoạt động. Hôm nay không có việc cần nhớ.",
+      icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "lich-am-test",
+    });
+    delete db.settings.notifiedOn; save();
+    alert("Đã gửi thông báo thử.\n\n• Nếu không thấy hiện lên, kéo từ trên màn hình xuống để xem Trung tâm thông báo.\n• Để thử thông báo hằng ngày: thoát ra màn hình chính rồi mở lại app.");
+  } catch (e) {
+    alert("Không gửi được thông báo: " + e.message);
+  }
+};
 $("#enableNotif").onclick = async () => {
   const p = await Notification.requestPermission();
   renderNotifState();
