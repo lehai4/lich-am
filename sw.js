@@ -1,6 +1,6 @@
 // Service worker: cho app chạy khi không có mạng.
 // Mỗi lần sửa app, tăng VERSION để máy đã cài nhận bản mới.
-const VERSION = "v3";
+const VERSION = "v4";
 const CACHE = `lich-am-${VERSION}`;
 const FILES = [
   "./",

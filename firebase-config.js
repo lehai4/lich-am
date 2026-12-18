@@ -13,3 +13,7 @@ export const FIREBASE_CONFIG = {
 
 // Firebase Console → Project settings → Cloud Messaging → Web Push certificates → Key pair
 export const VAPID_KEY = "BKHT4vkb2-vkZzK8E8lQmIuHV3KuGkHCgrvLcDqtRDwSiH_48QC0-smFXdG0aQppbmvYGDOTt0aeV5_HWZ3LUJA";
+
+// Tên database Firestore đã tạo (để "(default)" nếu không đặt tên riêng).
+// Nếu đổi, đặt thêm biến FIRESTORE_DB cùng giá trị trên Vercel.
+export const FIRESTORE_DB = "calender";

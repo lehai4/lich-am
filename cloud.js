@@ -1,7 +1,8 @@
 // Kết nối Firebase: đăng nhập ẩn danh, gia đình dùng chung (Firestore), thông báo đẩy (FCM).
 // Gắn vào window.Cloud và phát sự kiện "cloud-change" mỗi khi trạng thái/dữ liệu thay đổi.
-import { FIREBASE_CONFIG, VAPID_KEY } from "./firebase-config.js";
+import { FIREBASE_CONFIG, VAPID_KEY, FIRESTORE_DB } from "./firebase-config.js";
 
+const DB_ID = FIRESTORE_DB || "(default)";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2";
 
 const Cloud = (window.Cloud = {
@@ -36,9 +37,9 @@ async function start() {
   let fs;
   try {
     // lưu đệm trên máy để mở app khi mất mạng vẫn thấy danh sách
-    fs = F.initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
+    fs = F.initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }, DB_ID);
   } catch {
-    fs = F.initializeFirestore(app, { ignoreUndefinedProperties: true });
+    fs = F.initializeFirestore(app, { ignoreUndefinedProperties: true }, DB_ID);
   }
 
   let unsubs = [];

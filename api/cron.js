@@ -1,7 +1,7 @@
 // GET /api/cron: Vercel Cron gọi mỗi sáng (xem vercel.json).
 // Với mỗi gia đình: tính việc cần nhớ hôm nay theo giờ Việt Nam rồi gửi thông báo cho mọi thành viên.
 // Thêm ?dry=1 để chỉ xem kết quả mà không gửi.
-const { getAdmin, sendPush, explain } = require("./_lib");
+const { getDb, sendPush, explain } = require("./_lib");
 const Engine = require("../engine.js");
 const Lunar = require("../lunar.js");
 
@@ -10,7 +10,7 @@ module.exports = async (req, res) => {
   if (!secret || req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ error: "Không có quyền" });
   const dry = req.query?.dry === "1";
   try {
-    const db = getAdmin().firestore();
+    const db = getDb();
     const today = Engine.todayDate();
     const l = Engine.lunarOf(today);
     const title = `Lịch âm · ${Engine.WD_SHORT[today.getDay()]} ${Engine.dmy(today).slice(0, 5)} (${Engine.lunarStr(l)} âm ${Lunar.canChiYear(l.year)})`;

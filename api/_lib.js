@@ -2,6 +2,9 @@
 // Tên file bắt đầu bằng "_" nên Vercel không coi đây là một API.
 const crypto = require("crypto");
 
+// Tên database Firestore (tạo trong Firebase Console). Đổi bằng biến FIRESTORE_DB trên Vercel nếu cần.
+const DB_ID = process.env.FIRESTORE_DB || "calender";
+
 let admin = null;
 function getAdmin() {
   if (admin) return admin;
@@ -40,11 +43,17 @@ async function requireUser(req) {
   }
 }
 
+function getDb() {
+  const a = getAdmin();
+  const { getFirestore } = require("firebase-admin/firestore");
+  return getFirestore(a.app(), DB_ID);
+}
+
 // Đổi lỗi kỹ thuật thành câu dễ hiểu để biết cần sửa gì
 function explain(e) {
   const msg = String(e.message || e);
   const code = e.code;
-  if (code === 5 || /NOT_FOUND/.test(msg)) return "Chưa tạo Firestore Database (Firebase Console → Build → Firestore Database → Create database), hoặc service account không thuộc project này";
+  if (code === 5 || /NOT_FOUND/.test(msg)) return `Không tìm thấy Firestore Database tên "${DB_ID}" (kiểm tra tên trong Firebase Console → Firestore Database), hoặc service account không thuộc project này`;
   if (code === 7 || /PERMISSION_DENIED/.test(msg)) return "Service account không có quyền, hoặc Cloud Firestore API chưa được bật cho project";
   if (code === 16 || /UNAUTHENTICATED|invalid_grant|invalid signature/i.test(msg)) return "Khoá service account không hợp lệ hoặc đã bị xoá, hãy tạo khoá mới và cập nhật biến trên Vercel";
   if (/default Firebase app does not exist/.test(msg)) return "Máy chủ chưa khởi tạo được Firebase";
@@ -79,7 +88,7 @@ const cleanName = (s, fallback) => String(s || "").trim().slice(0, 40) || fallba
 // Gửi thông báo đẩy tới mọi thiết bị của các uid; tự dọn mã đã hết hạn
 async function sendPush(uids, { title, body, url = "/", tag = "lich-am" }) {
   const a = getAdmin();
-  const db = a.firestore();
+  const db = getDb();
   const owners = [];
   for (const uid of uids) {
     const snap = await db.doc(`pushTokens/${uid}`).get();
@@ -107,4 +116,4 @@ async function sendPush(uids, { title, body, url = "/", tag = "lich-am" }) {
   return { sent, failed, devices: owners.length };
 }
 
-module.exports = { explain, getAdmin, httpError, requireUser, postHandler, newInviteCode, cleanName, sendPush };
+module.exports = { explain, getAdmin, getDb, httpError, requireUser, postHandler, newInviteCode, cleanName, sendPush };

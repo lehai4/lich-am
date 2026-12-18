@@ -1,6 +1,6 @@
 // POST /api/family  { action: create | join | leave | regenCode | removeMember }
 // Mọi thay đổi thành viên đi qua đây (máy chủ kiểm tra), app chỉ tự ghi nhắc việc và cài đặt.
-const { getAdmin, httpError, requireUser, postHandler, newInviteCode, cleanName } = require("./_lib");
+const { getAdmin, getDb, httpError, requireUser, postHandler, newInviteCode, cleanName } = require("./_lib");
 const { sanitizeEvent } = require("../engine.js");
 
 async function uniqueCode(db) {
@@ -20,7 +20,7 @@ async function currentFamilyId(db, uid) {
 module.exports = postHandler(async (req, body) => {
   const uid = await requireUser(req);
   const admin = getAdmin();
-  const db = admin.firestore();
+  const db = getDb();
   const FV = admin.firestore.FieldValue;
 
   switch (body.action) {
